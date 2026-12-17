@@ -1542,6 +1542,30 @@
       "cuidado": "Plugin marketing do Claude (knowledge-work-plugins). Roda depois do estudo das referências, como revisão.",
       "em_uso": false,
       "adicionado": "2026-11-22"
+    },
+    {
+      "id": "untitledui-react",
+      "nome": "Untitled UI React",
+      "url": "https://github.com/untitleduico/react",
+      "categoria": "componentes",
+      "stack": [
+        "react",
+        "tailwind",
+        "react-aria"
+      ],
+      "acesso": "gratis",
+      "licenca": "MIT",
+      "tags": [
+        "upload",
+        "arquivo",
+        "progresso",
+        "formulario",
+        "dashboard",
+        "componentes"
+      ],
+      "resumo": "Componentes React abertos da Untitled UI (React Aria + Tailwind v4): file upload com área de soltar, lista com progresso (barra ou preenchimento), falha e tentar de novo; botões, campos, tabelas e páginas de aplicação. Instala por 'npx untitledui add'.",
+      "cuidado": "Cada peça puxa a cadeia própria (Button, FeaturedIcon, ProgressBar, tokens de cor da Untitled e @untitledui/icons): em projeto sem Tailwind, portar só a lógica e trocar essas peças pelas do projeto.",
+      "adicionado": "2026-12-15"
     }
   ],
   "sinonimos": {

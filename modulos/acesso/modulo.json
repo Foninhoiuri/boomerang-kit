@@ -1,0 +1,27 @@
+{
+  "versao": "0.1.0",
+  "resumo": "Porta de entrada do app: primeiro acesso cria o dono, entrar, sair, senha provisória e troca de senha.",
+  "depende": [],
+  "teste": "node --test acesso/teste.ts",
+  "api": { "arquivo": "acesso/arquivos/api/acesso.ts", "criar": "criarAcesso" },
+  "instalar": "No servidor: const acesso = criarAcesso(db); no início do handler, if (await acesso.rotas(req, res)) return; nas rotas do app, acesso.exige(req). Na tela: <Acesso titulo=\"...\"><App /></Acesso> e useConta() para nome, sair e trocar a senha.",
+  "telas": [
+    { "nome": "Primeiro acesso", "faz": "Aparece só enquanto não há nenhuma conta. Cria a conta do dono e já entra.", "botoes": ["Mostrar senha", "Criar e entrar"] },
+    { "nome": "Entrar", "faz": "Usuário e senha. Erro claro, limite de 10 tentativas por IP a cada 15 minutos.", "botoes": ["Mostrar senha", "Entrar"] },
+    { "nome": "Senha provisória", "faz": "Quem recebeu senha provisória só passa daqui depois de criar a sua.", "botoes": ["Mostrar senha", "Trocar senha"] },
+    { "nome": "Trocar senha", "faz": "Dentro do app, por useConta(). Ao trocar, as outras sessões da conta caem.", "botoes": ["Mostrar senha", "Trocar senha"] }
+  ],
+  "endpoints": [
+    { "metodo": "GET", "caminho": "/api/acesso/estado", "faz": "Se o primeiro acesso já foi feito e quem está logado.", "recebe": "", "devolve": "{ configurado, conta | null }" },
+    { "metodo": "POST", "caminho": "/api/acesso/configurar", "faz": "Cria a conta do dono. Só enquanto não há conta (409 depois).", "recebe": "{ nome, usuario, senha }", "devolve": "{ conta } + cookie" },
+    { "metodo": "POST", "caminho": "/api/acesso/entrar", "faz": "Confere usuário e senha e abre a sessão. 401 errado, 429 muitas tentativas.", "recebe": "{ usuario, senha }", "devolve": "{ conta } + cookie" },
+    { "metodo": "POST", "caminho": "/api/acesso/sair", "faz": "Fecha a sessão deste aparelho.", "recebe": "", "devolve": "{ ok }" },
+    { "metodo": "POST", "caminho": "/api/acesso/senha", "faz": "Troca a senha. Derruba as outras sessões da conta.", "recebe": "{ atual, nova }", "devolve": "{ conta } + cookie" }
+  ],
+  "servidor": [
+    { "nome": "acesso.quem(req)", "faz": "Conta logada ou null." },
+    { "nome": "acesso.exige(req)", "faz": "Conta logada; 401 sem sessão, 403 com senha provisória." },
+    { "nome": "acesso.gerarHash(senha)", "faz": "Hash scrypt, para criar contas com senha provisória." }
+  ],
+  "tokens": ["--fundo", "--superficie", "--texto", "--texto-suave", "--borda", "--borda-forte", "--acento", "--sobre-acento", "--raio", "--raio-campo", "--erro", "--erro-fundo", "--fonte"]
+}

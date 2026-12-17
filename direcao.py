@@ -4,6 +4,7 @@ Como gancho do Claude Code lê o evento pela entrada padrão. O método está em
   python direcao.py teste
 Erro aqui nunca trava a sessão. Funciona copiado para dentro do projeto (.claude/kitweb), sem depender da pasta do Kit.
 """
+import hashlib
 import json
 import os
 import re
@@ -16,9 +17,9 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 TELA = r"\.(?:tsx|jsx|vue|svelte|astro|html)"
 UI = r"\.(?:tsx|jsx|vue|svelte|astro|html|css|scss)"
-WEB = re.compile(r"\b(kit ?web|web ?kit|site|landing|pagina|telas?|interface|layout|front ?end|componentes?|dashboard|painel|apps?|modal|sidebar|"
-                 r"botao|botoes|cards?|hero|menu|ux|ui|design|css|tailwind|react|vite|responsiv\w*|animac\w+|visual|icones?|logo|formulario|galeria)\b")
-BLOCOS = ("THESIS", "OWN-WORLD", "STORY", "FIRST VIEWPORT", "FORM")
+# liga só quando pedem o kit pelo nome ou dentro de projeto que tem o kit: palavra solta como "app" ou "design" não liga
+PEDIDO_KIT = re.compile(r"\b(kit ?web|web ?kit)\b")
+BLOCOS = ("THESIS", "OWN-WORLD", "STORY", "FIRST VIEWPORT", "DESKTOP", "FORM")
 CAMPOS = {"date": "CampoData", "datetime-local": "CampoData + CampoHora", "month": "CampoData", "week": "CampoData", "time": "CampoHora",
           "number": "Contador, CampoMoeda ou Barra", "range": "Barra", "color": "SeletorCor"}
 # peças prontas e ferramentas não são tela: não pedem contrato
@@ -108,14 +109,116 @@ def medir(pasta, arquivo=None):
         f4 = ["bloco " + b for b in BLOCOS if len(bloco(c, b)) < 30]
         if len(bloco(c, "MARCA")) < 20:
             f4.append("`MARCA:` que dado o símbolo mostra nesta tela (ou por que não aparece)")
-        f4 += ["peça inexistente: " + e for e in pecas_erradas(bloco(c, "PECAS") or bloco(c, "PEÇAS"), pasta)]
+        pecas = bloco(c, "PECAS") or bloco(c, "PEÇAS")
+        f4 += ["peça inexistente: " + e for e in pecas_erradas(pecas, pasta)]
+        # a casa tem 15 peças, o acervo centenas: só a casa não vale. Ou há peça do acervo/lib, ou o motivo de nada servir
+        if not re.search(r"(?m)^[\s`*-]*(acervo|lib):", pecas) and len(bloco(c, "SEM-ACERVO")) < 40:
+            f4.append("`PECAS:` só tem peças da casa: procure com `buscar` e cite ao menos uma `acervo:` ou `lib:`, ou escreva `SEM-ACERVO:` (40+ letras) com os termos buscados e por que nada serviu")
     return [("1 Produto", [] if len(produto) >= 400 else ["PRODUCT.md (quem usa, quando, tarefa, sucesso)"]), ("2 Marca", f2), ("3 Estrutura", f3), ("4 Contrato", f4)]
+
+
+def plano_pendente(pasta):
+    """Contrato com `PLANO:` que o dono ainda não aprovou: nenhuma tela nem CSS muda até o sim dele."""
+    planos = (bloco(ler(p), "PLANO") for p in sorted((Path(pasta) / ".impeccable/surfaces").glob("*.md")))
+    return next((p for p in planos if p and not re.search(r"(?i)\baprovado por \w+ em \d{2}/\d{2}/\d{4}", p)), "")
 
 
 def campos_crus(texto):
     """Campos do navegador que a casa já tem prontos."""
     achados = {t.lower() for t in re.findall(r"""\btype=\{?["'](date|datetime-local|month|week|time|number|range|color)["']""", texto or "", re.I)}
     return ["`type=\"%s\"`: use %s" % (t, CAMPOS[t]) for t in sorted(achados)]
+
+
+# regras do Igor que valem em todo projeto; o que é gosto de um projeto só fica no kitweb.json dele
+REGRAS = (
+    (r"<select\b", "`<select>` nativo: lista de escolha tem busca e \"Adicionar\" (BuscaAdicionar); poucas opções fixas: Segmentado"),
+    (r"""(?:>|["'`])\s*(?:Carregando|Loading)\s*(?:\.\.\.|…)?\s*(?:<|["'`])""", "texto \"Carregando\": use o Spinner ou um esqueleto no lugar do conteúdo"),
+)
+
+
+def regras(texto):
+    """O que o texto a gravar fere das regras da casa (campo cru do navegador incluso)."""
+    return campos_crus(texto) + [msg for r, msg in REGRAS if re.search(r, texto or "", re.I)]
+
+
+def do_kit(raiz):
+    """Projeto que adotou o Kit: tem kitweb.json ou o kit instalado em .claude/kitweb."""
+    return bool(raiz) and ((Path(raiz) / "kitweb.json").is_file() or (Path(raiz) / ".claude/kitweb").is_dir())
+
+
+ETAPAS = {
+    "1 Produto": "Escreva PRODUCT.md: quem usa, em que momento, a tarefa, o que é sucesso e o que nunca pode acontecer. Leia o código e as notas antes; "
+                 "o que faltar, pergunte um item por vez, com a sua sugestão. Skill: impeccable (init).",
+    "2 Marca": "marca/IDENTIDADE.md e marca/*.svg: o significado do símbolo (traga 3 opções e pergunte), a geometria em código, a paleta com nome e função, "
+               "a tabela `## Símbolo na interface` e `Componente: caminho`.",
+    "3 Estrutura": "Tire 5 a 7 estruturas da tarefa, não do tema; mostre 3 bem diferentes (tese, primeira dobra, risco) e pergunte qual. Grave `ESCOLHA:` no contrato.",
+    "4 Contrato": "Um .impeccable/surfaces/NOME.md por tela, citando o arquivo dela: THESIS, OWN-WORLD, STORY, FIRST VIEWPORT, DESKTOP, FORM, ESCOLHA, MARCA e PECAS "
+                  "(procuradas com `buscar`).",
+    "5 Construir": "Construa a tela do contrato, uma por vez. Leia impeccable/reference/craft-floor.md antes. Peça da casa no lugar de campo do navegador. "
+                   "Depois: etapa 6, capturas mobile (até 600px) e desktop (1000px+) em .impeccable/review/ e o veredito de um revisor sem a conversa "
+                   "(impeccable-finish-reviewer, ux-heuristics). Por último, DESIGN.md (impeccable-documenter).",
+}
+
+
+# ── módulos: copiados para o projeto, com versão e impressão digital no kitweb.json ──
+def ler_json(p):
+    try:
+        return json.loads(ler(p) or "{}")
+    except ValueError:
+        return {}
+
+
+def pasta_modulos(pasta=None):
+    """Onde estão os módulos: no próprio Kit ou, dentro de um projeto, no Kit que o kitweb.json aponta."""
+    if (AQUI / "modulos").is_dir():
+        return AQUI / "modulos"
+    kit = ler_json(Path(pasta or ".") / "kitweb.json").get("kit")
+    return Path(kit) / "modulos" if kit and (Path(kit) / "modulos").is_dir() else None
+
+
+def modulos_do_kit(pasta=None):
+    m = pasta_modulos(pasta)
+    return {p.parent.name: ler_json(p) for p in sorted(m.glob("*/modulo.json"))} if m else {}
+
+
+def impressao(pasta, rels):
+    """Impressão digital dos arquivos do módulo no projeto (quebra de linha não conta)."""
+    h = hashlib.sha256()
+    for r in sorted(rels):
+        f = Path(pasta) / r
+        h.update(r.encode() + b"\0" + (f.read_bytes().replace(b"\r\n", b"\n") if f.is_file() else b"\0ausente") + b"\0")
+    return h.hexdigest()[:16]
+
+
+def versao(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v or "0"))[:3]
+
+
+def situacao_modulos(pasta):
+    """[(nome, versão no projeto, versão no kit, melhorado aqui, aposentado)] dos módulos do projeto."""
+    kit, saida = modulos_do_kit(pasta), []
+    for nome, reg in ler_json(Path(pasta) / "kitweb.json").get("modulos", {}).items():
+        m = kit.get(nome, {})
+        saida.append((nome, reg.get("versao", "?"), m.get("versao", "?"), impressao(pasta, reg.get("arquivos", [])) != reg.get("impressao"),
+                      m.get("aposentado", "")))
+    return saida
+
+
+def avisos_modulos(pasta):
+    avisos = []
+    for nome, aqui, nokit, mudou, apos in situacao_modulos(pasta):
+        if mudou:
+            avisos.append("módulo %s foi melhorado neste projeto: proponha `kitweb.py devolver %s` (neutro, com teste e o sim do usuário)" % (nome, nome))
+        if nokit != "?" and versao(nokit) > versao(aqui):
+            avisos.append("módulo %s tem versão nova no kit (%s, aqui %s): `kitweb.py atualizar %s`" % (nome, nokit, aqui, nome))
+        if apos:
+            avisos.append("módulo %s foi aposentado: %s" % (nome, apos))
+    return avisos
+
+
+def etapa_atual(pasta):
+    """(etapa, o que falta) onde o projeto está: a primeira com falta; com 1 a 4 feitas, construir e conferir."""
+    return next(((n, f) for n, f in medir(pasta) if f), ("5 Construir", []))
 
 
 # ── estado da sessão: só o que os arquivos não contam (o que foi editado) ──
@@ -140,19 +243,19 @@ def gravar(sessao, e):
 
 # ── o que vai para o contexto ──────────────────────────
 def contexto(pasta):
-    cli = 'python "%s"' % (AQUI / "kitweb.py").as_posix()
-    kit, acervo, cat = dados("docs.json"), dados("acervo.json").get("itens", []), dados("catalogo.json").get("itens", [])
-    t = ["# KIT WEB: direção, componentes e referências (K = `%s`)" % cli,
-         "Método: %s. Conte o caminho: antes de começar, em até 3 linhas, o que entendeu, a etapa e o que vem; ao fechar cada etapa, uma linha." % (AQUI / "DIRECAO.md").as_posix(),
-         "1 Produto (PRODUCT.md) > 2 Marca (significado, SVG, paleta, símbolo trabalhando) > 3 Estrutura (o usuário escolhe entre 3) > "
-         "4 Contrato da tela (inclui MARCA e PECAS) > 5 Construir > 6 Conferir (capturas mobile e desktop, revisor) > 7 DESIGN.md. "
-         "Identidade e animação do símbolo são parte do método, não esperam pedido. Ajuste em tela que já existe: só 5 e 6.",
-         "Componentes da casa (`K componentes --ver ID`): " + ", ".join(kit),
-         "Procurar peça: `K buscar TERMOS` (%d componentes instaláveis e o inventário de 34 bibliotecas, em português). Referências: `K referencias [TERMOS]` (%d)." % (len(acervo), len(cat))]
-    if pasta:
-        m = medir(pasta)
-        t.append("Projeto %s: " % Path(pasta).name + "; ".join("%s %s" % (n, "ok" if not f else "FALTA " + ", ".join(f)) for n, f in m) + ".")
-    return "\n".join(t) + "\n" + PONYTAIL
+    """Só a etapa em que o projeto está, com a instrução e a skill dela; fora de projeto do kit, como começar."""
+    k = '`python "%s"`' % (AQUI / "kitweb.py").as_posix()
+    if not do_kit(pasta):
+        return ("# KIT WEB\nNenhum projeto com o kit aqui. Projeto novo ou existente: %s instalar PASTA (site: --site), depois %s estado PASTA "
+                "diz a etapa e o que falta. Módulos prontos: %s modulos." % (k, k, k))
+    n, falta = etapa_atual(pasta)
+    t = ["# KIT WEB, projeto %s: etapa %s" % (Path(pasta).name, n), ETAPAS[n]]
+    if falta:
+        t.append("Falta: " + "; ".join(falta) + ".")
+    t += ["Avise o usuário: " + a for a in avisos_modulos(pasta)]
+    t.append("Conte o caminho ao usuário em uma linha ao fechar a etapa. Método completo: %s. Peças: %s componentes; consulta: %s buscar TERMOS."
+             % ((AQUI / "DIRECAO.md").as_posix(), k, k))
+    return "\n".join(t) + ("\n" + PONYTAIL if n == "5 Construir" else "")
 
 
 # ── eventos ────────────────────────────────────────────
@@ -217,12 +320,16 @@ def explicou(transcricao):
 def antes(ev):
     e = escrita(ev)
     raiz = e and raiz_web(e[0])
-    if not raiz or livre(e[0], raiz):
+    if not do_kit(raiz) or livre(e[0], raiz):
         return None
     arq, nova, texto = e
-    crus = campos_crus(texto)
-    if crus:
-        return negar("a casa já tem esse campo pronto.\n- " + "\n- ".join(crus) + "\nVeja `kitweb.py componentes --ver ID` (aceitam `name`, servem em formulário).")
+    plano = plano_pendente(raiz)
+    if plano:
+        return negar("o plano desta página ainda não foi aprovado pelo usuário: %s\nMostre o plano e espere o sim. Só então escreva no contrato "
+                     "`PLANO: caminho, aprovado por NOME em DD/MM/AAAA`." % plano[:200])
+    feridas = regras(texto)
+    if feridas:
+        return negar("regra da casa.\n- " + "\n- ".join(feridas) + "\nVeja `kitweb.py componentes --ver ID` (aceitam `name`, servem em formulário).")
     # o próprio componente do símbolo pertence à etapa 2, antes de qualquer contrato
     if not nova or not re.search(TELA + "$", arq.name, re.I) or Path(componente_marca(raiz) or "-").name == arq.name:
         return None
@@ -233,6 +340,15 @@ def antes(ev):
                  % (arq.name, "\n".join("- %s: %s" % (n, "; ".join(f)) for n, f in falta), (AQUI / "DIRECAO.md").as_posix(), raiz.name))
 
 
+def largura(f):
+    """Largura em pixels de um PNG, lida do cabeçalho; 0 se não for PNG legível."""
+    try:
+        b = Path(f).read_bytes()[:24]
+        return int.from_bytes(b[16:20], "big") if b[:8] == b"\x89PNG\r\n\x1a\n" else 0
+    except OSError:
+        return 0
+
+
 def fim(e):
     """O que falta conferir do que foi editado nesta sessão."""
     falta = []
@@ -240,8 +356,11 @@ def fim(e):
         raiz, rev = Path(raiz), Path(raiz) / ".impeccable/review"
         fotos = [f for f in rev.rglob("*") if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp") and f.stat().st_mtime >= p["quando"] - 2 and f.stat().st_size > 3000] if rev.is_dir() else []
         for nome in ("mobile", "desktop"):
-            if not any(nome in f.name.lower() for f in fotos):
-                falta.append("%s: captura %s em .impeccable/review/, posterior à última edição" % (raiz.name, nome))
+            # a largura vem do cabeçalho do PNG (0 = formato que não dá para medir, vale pelo nome)
+            certas = [f for f in fotos if nome in f.name.lower() and (not largura(f) or (largura(f) >= 1000 if nome == "desktop" else largura(f) <= 600))]
+            if not certas:
+                falta.append("%s: captura %s em .impeccable/review/, posterior à última edição, %s" % (
+                    raiz.name, nome, "com 1000px ou mais de largura: layout de PC, não o do celular esticado" if nome == "desktop" else "com até 600px de largura"))
         novas = [Path(n) for n in p["novas"] if Path(n).is_file()]
         ver = rev / "veredito.md"
         if novas and not (ver.is_file() and ver.stat().st_mtime >= p["inicio"] and re.match(r"\W*APROVADO", ler(ver) or "")):
@@ -259,15 +378,16 @@ def tratar(ev):
     e = estado(sessao)
     if nome in ("UserPromptSubmit", "SessionStart", "SubagentStart"):
         raiz = raiz_web(Path(ev.get("cwd") or ".") / "x")
-        if nome == "UserPromptSubmit" and not e.get("web") and (WEB.search(sem_acento(ev.get("prompt", ""))) or raiz and (raiz / "PRODUCT.md").is_file()):
+        if nome == "UserPromptSubmit" and not e.get("web") and (PEDIDO_KIT.search(sem_acento(ev.get("prompt", ""))) or do_kit(raiz)):
             e["web"] = True
             gravar(sessao, e)
         if not e.get("web"):
             return None
-        return {"hookSpecificOutput": {"hookEventName": nome, "additionalContext": contexto(raiz or next(iter(reversed(list(e.get("editou", {})))), None))}}
+        projeto = raiz if do_kit(raiz) else next((p for p in reversed(list(e.get("editou", {}))) if do_kit(p)), None)
+        return {"hookSpecificOutput": {"hookEventName": nome, "additionalContext": contexto(projeto)}}
     if nome == "PreToolUse":
         ent = ev.get("tool_input") or {}
-        alvo = ent.get("file_path") or (ent.get("command", "") if ">" in ent.get("command", "") else "")
+        alvo = ent.get("file_path") or ""  # comando de terminal não conta: ler pasta com 2>/dev/null não é gravar
         # uma cobrança por sessão: a transcrição pode atrasar e a trava não pode virar laço
         if e.get("web") and not e.get("cobrou") and re.search(r"PRODUCT\.md|IDENTIDADE\.md|\.impeccable[/\\]surfaces", alvo):
             e["cobrou"] = True
@@ -278,7 +398,7 @@ def tratar(ev):
         r = antes(ev)
         w = None if r else escrita(ev)
         raiz = w and raiz_web(w[0])
-        if raiz and not livre(w[0], raiz):
+        if do_kit(raiz) and not livre(w[0], raiz):
             p = e.setdefault("editou", {}).setdefault(str(raiz), {"inicio": time.time(), "novas": []})
             p["quando"] = time.time()
             if w[1] and re.search(TELA + "$", w[0].name, re.I) and str(w[0]) not in p["novas"]:
@@ -298,14 +418,26 @@ def teste():
         pr, sid = Path(pr), "teste-%d" % os.getpid()
         (pr / "package.json").write_text("{}")
         (pr / "src").mkdir()
+        fora = Path(tmp) / "outro"
+        (fora / "src").mkdir(parents=True)
+        (fora / "package.json").write_text("{}")
         tela = pr / "src/Hoje.tsx"
         ev = lambda n, **k: tratar({"hook_event_name": n, "session_id": sid, "cwd": str(pr), **k})
         pre = lambda f=tela, t="oi", ferr="Write": ev("PreToolUse", tool_name=ferr, tool_input={"file_path": str(f), "content": t, "new_string": t})
         sh = lambda c: ev("PreToolUse", tool_name="Bash", tool_input={"command": c})
         pede = lambda p, s: tratar({"hook_event_name": "UserPromptSubmit", "session_id": sid + s, "cwd": tmp, "prompt": p})
-        assert pede("qual o saldo do banco?", "a") is None and "KIT WEB" in pede("cria um botão", "b")["hookSpecificOutput"]["additionalContext"]
+        assert pede("qual o saldo do banco?", "a") is None and pede("cria um app com design bonito", "a") is None, "palavra solta não liga"
+        assert "instalar PASTA" in pede("use o Kit Web nisso", "b")["hookSpecificOutput"]["additionalContext"]
         assert pede("ok, continua", "b"), "depois de ligado vale em toda rodada"
         motivo = lambda r: r["hookSpecificOutput"]["permissionDecisionReason"]
+        assert pre(fora / "src/Hoje.tsx", '<input type="date"/>') is None, "projeto sem o kit não é barrado"
+        (pr / "kitweb.json").write_text("{}")
+        ctx = tratar({"hook_event_name": "UserPromptSubmit", "session_id": sid + "c", "cwd": str(pr), "prompt": "segue"})
+        assert "etapa 1 Produto" in ctx["hookSpecificOutput"]["additionalContext"] and "2 Marca" not in ctx["hookSpecificOutput"]["additionalContext"]
+        leitura = ev("PreToolUse", tool_name="Bash", tool_input={"command": "ls .impeccable/surfaces 2>/dev/null"})
+        assert leitura is None, "ler pasta não cobra 'conte o caminho'"
+        assert "BuscaAdicionar" in motivo(pre(pr / "src/ui/x.tsx", "<select>") or pre(t="<select name='a'>"))
+        assert "Spinner" in motivo(pre(t="<p>Carregando...</p>")) and "Spinner" not in motivo(pre(t="<p>Carregando a lista</p>"))
         for n in ("1 Produto", "2 Marca", "3 Estrutura", "4 Contrato"):
             assert n in motivo(pre()), n
         assert pre(pr / "src/ui/button.tsx") is None and pre(pr / "server.py") is None and pre(Path(tmp) / "x.tsx") is None
@@ -326,6 +458,19 @@ def teste():
         grava = lambda extra: (sup / "hoje.md").write_text(corpo + "\n" + extra, encoding="utf-8")
         grava("ESCOLHA: A próxima batida, Igor\nMARCA: onda preenche com dias feitos sobre a meta\nPECAS: kit:contador | kit:nao-existe\n")
         assert "kit:nao-existe" in motivo(pre())
+        grava("ESCOLHA: A próxima batida, Igor\nMARCA: onda preenche com dias feitos sobre a meta\nPECAS:\n- kit:contador=dias entre regas\n")
+        assert "SEM-ACERVO" in motivo(pre()), "só peça da casa não passa"
+        grava("ESCOLHA: A próxima batida, Igor\nMARCA: onda preenche com dias feitos sobre a meta\nPECAS:\n- kit:contador=dias entre regas\nSEM-ACERVO: busquei lista, carrinho e orçamento; nada do acervo serve a esta tela simples\n")
+        assert pre() is None, "SEM-ACERVO com motivo libera"
+        certo = (sup / "hoje.md").read_text(encoding="utf-8")
+        for p, barra in (("docs/plano.md, aguardando Igor", True), ("docs/plano.md, aprovado por Igor em 12/12/2026", False)):
+            (sup / "hoje.md").write_text(certo + "\nPLANO: " + p + "\n", encoding="utf-8")
+            assert bool(pre()) == barra and bool(pre(pr / "src/a.css", ferr="Edit")) == barra, p
+        (sup / "hoje.md").write_text(certo, encoding="utf-8")
+        png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+        png.write(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + (390).to_bytes(4, "big") + b"0" * 20); png.close()
+        assert largura(png.name) == 390 and largura(__file__) == 0
+        os.unlink(png.name)
         grava("ESCOLHA: A próxima batida, Igor\nMARCA: onda preenche com dias feitos sobre a meta\nPECAS:\n- kit:contador=dias entre regas\n- kit:seletor-cor (cor)\n- acervo:bklit/area-chart\n")
         assert "CampoHora" in motivo(pre(t='<input type="time"/>')) and pre(t='<input type="text"/>') is None
         assert pre(pr / "src/Outra.tsx"), "tela sem contrato próprio não pega carona no de outra"
@@ -353,7 +498,7 @@ def teste():
         (pr / "web").mkdir()
         (pr / "web/package.json").write_text("{}")
         assert raiz_web(pr / "web/src/A.tsx") == pr.resolve()
-        for s in ("", "a", "b"):
+        for s in ("", "a", "b", "c"):
             arquivo_estado(sid + s).unlink(missing_ok=True)
     print("ok: direção")
 

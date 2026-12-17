@@ -36,12 +36,22 @@ Cinco a sete estruturas da tela tiradas da **tarefa**, não do tema. Mostre trê
 risco, e **pergunte** qual. Sorteio e página de decisão: `impeccable concept-seed` e `serve-question` (não envie o ping de telemetria).
 
 ## 4. Contrato da tela → `.impeccable/surfaces/NOME.md`
-Um por tela, com o arquivo da tela citado nele. Blocos: `THESIS`, `OWN-WORLD`, `STORY`, `FIRST VIEWPORT`, `FORM` e mais três do Kit:
+Um por tela, com o arquivo da tela citado nele. Blocos: `THESIS`, `OWN-WORLD`, `STORY`, `FIRST VIEWPORT` (celular), `DESKTOP` (a tela a 1280px: o que muda, ex. menu lateral, colunas, painel ao lado; nunca o layout do celular esticado) e `FORM`, mais três do Kit:
 - `ESCOLHA:` a estrutura e quem escolheu. Sem usuário para perguntar, escreva `IA, sem resposta` e avise.
 - `MARCA:` qual estado do símbolo aparece aqui e **que dado ele mostra**. Se não aparece, por quê. É daqui que sai a animação.
 - `PECAS:` uma por linha, procuradas com `buscar`: `kit:ID`, `acervo:LIB/NOME`, `lib:ID`, `arquivo:CAMINHO` ou `novo:NOME=por que nada serviu`.
   Ordem: projeto, casa, acervo, biblioteca, novo. Formulário também é tela: data, hora, valor, número e cor usam a peça da casa.
+  **A casa tem 15 peças; o acervo, centenas.** Só peça da casa não passa: rode `buscar` com vários termos da tela (lista, carrinho,
+  orçamento, folha inferior, card, tabela, gráfico, animação...) e cite ao menos uma `acervo:` ou `lib:`; se nada serviu, o bloco
+  `SEM-ACERVO:` diz os termos buscados e por quê.
   Extrair algo que já existe é usar o código **original**, nunca uma versão reescrita.
+
+**Página que vende ou convence (proposta, site, landing): `PLANO:` antes do código.** Ordem de Igor, dezembro de 2026. Estude
+primeiro o que faz aquele tipo de página converter, com fonte; depois escreva o plano **por seção**: a pergunta do leitor que ela
+responde, o texto, o visual, a peça, o movimento e a função de cada um, no celular e no PC. Sem função, sai. Uma cena marcante, o resto
+quieto. No contrato: `PLANO: caminho, aguardando NOME`; o gancho barra toda tela e CSS do projeto até virar `aprovado por NOME em
+DD/MM/AAAA`, e só o sim do usuário na conversa autoriza essa troca. Se a ferramenta serve a vários clientes, planeje o modelo geral e
+use clientes só como prova. Exemplo: `Jarvis/Conhecimento/Nexis/Projetos/Modelo de proposta da Nexis.md`.
 
 ## 5. Construir → código
 Leia `impeccable/reference/craft-floor.md` e siga o Ponytail. Site de empresa: some a skill `design-taste-frontend`. App, painel ou
@@ -49,7 +59,8 @@ ferramenta: **não** use a Taste, as regras dela são de site.
 
 ## 6. Conferir → `.impeccable/review/`
 Abra e faça a tarefa principal do começo ao fim **pela tela** (preencher o formulário, salvar, recarregar), não por dado
-semeado. Clique em tudo, e salve uma captura com `mobile` e outra com `desktop` no nome, depois da última edição. Tela nova: revisor
+semeado. Clique em tudo, e salve uma captura com `mobile` (até 600px de largura) e outra com `desktop` (1000px ou mais) no nome, depois da última edição; o gancho lê a largura do PNG.
+Pergunta obrigatória ao revisor, além do símbolo: **a 1280px o layout foi repensado para PC ou é o do celular esticado?** Tela nova: revisor
 que não viu a conversa (`impeccable-finish-reviewer`), veredito em `.impeccable/review/veredito.md`, com
 `APROVADO` ou `REPROVADO` na primeira linha; reprovado, corrija e peça de novo. Pergunta obrigatória ao revisor:
 **o símbolo está mostrando um dado ou virou um logotipo decorativo?**

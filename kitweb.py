@@ -8,9 +8,14 @@ Uso (Python 3.9+, só biblioteca padrão):
   python kitweb.py referencias [TERMOS | --ver ID]
   python kitweb.py adicionar --id x --nome X --url https://... --categoria referencia [--licenca MIT] [--tags a,b] [--resumo "..."]
   python kitweb.py manter                      renova o acervo, confere links e avisa skill com versão nova
+  python kitweb.py modulos [--ver NOME]        módulos prontos (servidor e tela) que vão para o projeto
+  python kitweb.py instalar-modulo NOME [PASTA] copia o módulo para o projeto, com versão e impressão digital
+  python kitweb.py devolver NOME [PASTA] [--aplicar --nota "..."]   melhoria feita no projeto volta para o kit
+  python kitweb.py atualizar NOME [PASTA]      traz a versão nova do kit para o projeto
   python kitweb.py teste
 """
 import argparse
+import difflib
 import io
 import json
 import os
@@ -19,6 +24,8 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -190,6 +197,7 @@ def cmd_instalar(a):
     if (origem / "kit").resolve() != (dentro / "kit").resolve():
         shutil.copytree(origem / "kit", dentro / "kit", dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.teste.ts"))
     ligar_gancho(pasta, ".claude/kitweb/direcao.py")
+    gravar_projeto(pasta, ler_projeto(pasta))  # marca o projeto como do kit e diz onde estão os módulos
     corpo = """## Kit Web: como se faz interface neste projeto
 
 Antes de qualquer tela, leia `.claude/kitweb/DIRECAO.md` e siga as etapas na ordem; `python .claude/kitweb/kitweb.py estado` diz onde
@@ -223,6 +231,158 @@ def cmd_estado(a):
     print("%-12s %d captura(s)%s" % ("6 Conferir", len([p for p in rev.rglob("*") if p.suffix in (".png", ".jpg", ".jpeg", ".webp")]) if rev.is_dir() else 0,
                                      ", com veredito" if (rev / "veredito.md").is_file() else ", sem veredito"))
     print("%-12s %s" % ("7 Registrar", "ok" if (pasta / "DESIGN.md").is_file() else "falta DESIGN.md"))
+    for nome, aqui, nokit, mudou, apos in direcao.situacao_modulos(pasta):
+        print("%-12s %s %s (kit: %s)%s%s" % ("módulo", nome, aqui, nokit, ", melhorado aqui" if mudou else "", ", APOSENTADO" if apos else ""))
+    for aviso in direcao.avisos_modulos(pasta):
+        print("  -> " + aviso)
+
+
+# ── módulos: copiados para o projeto, melhorados lá e devolvidos ao kit ──
+def mods_ou_sair(pasta):
+    m = direcao.pasta_modulos(pasta)
+    if not m:
+        sys.exit("Não achei a pasta de módulos do Kit Web (rode de dentro do Kit ou de um projeto com `kit` no kitweb.json).")
+    return m
+
+
+def arquivos_mod(raiz, nome):
+    """{caminho no projeto: arquivo no kit} do módulo."""
+    base = raiz / nome / "arquivos"
+    return {p.relative_to(base).as_posix(): p for p in sorted(base.rglob("*")) if p.is_file()}
+
+
+def ler_projeto(pasta):
+    d = direcao.ler_json(pasta / "kitweb.json")
+    d.setdefault("kit", KIT.as_posix())
+    d.setdefault("modulos", {})
+    d.setdefault("decisoes", [])  # gosto e recusas deste projeto, para a IA não propor de novo
+    return d
+
+
+def gravar_projeto(pasta, d):
+    (pasta / "kitweb.json").write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def registrar(pasta, d, nome, m, rels):
+    d["modulos"][nome] = {"versao": m["versao"], "arquivos": sorted(rels), "impressao": direcao.impressao(pasta, rels)}
+
+
+def cmd_modulos(a):
+    raiz = mods_ou_sair(Path("."))
+    todos = {p.parent.name: direcao.ler_json(p) for p in sorted(raiz.glob("*/modulo.json"))}
+    if a.ver:
+        m = todos.get(a.ver) or sys.exit("Módulo %s não existe. Há: %s" % (a.ver, ", ".join(todos)))
+        print("%s %s: %s" % (a.ver, m["versao"], m["resumo"]))
+        for t in m.get("telas", []):
+            print("  tela %s: %s" % (t["nome"], t["faz"]))
+        for e in m.get("endpoints", []):
+            print("  %-6s %-28s %s" % (e["metodo"], e["caminho"], e["faz"]))
+        print("  arquivos: " + ", ".join(arquivos_mod(raiz, a.ver)))
+        return print("  depende de: " + (", ".join(m.get("depende", [])) or "nada"))
+    for nome, m in todos.items():
+        print("%-14s %-7s %s%s" % (nome, m["versao"], m["resumo"], "  [APOSENTADO: %s]" % m["aposentado"] if m.get("aposentado") else ""))
+    print("\nVitrine (ver funcionando): cd modulos && npm install && npm run vitrine")
+
+
+def cmd_instalar_modulo(a, nome=None):
+    pasta, nome = Path(a.pasta).resolve(), nome or a.nome
+    raiz, d = mods_ou_sair(pasta), ler_projeto(pasta)
+    m = direcao.ler_json(raiz / nome / "modulo.json")
+    if not m:
+        sys.exit("Módulo %s não existe." % nome)
+    if m.get("aposentado"):
+        print("Aviso: %s está aposentado (%s)." % (nome, m["aposentado"]))
+    if nome in d["modulos"]:
+        return print("%s já está no projeto (%s). Para trazer versão nova: atualizar." % (nome, d["modulos"][nome]["versao"]))
+    for dep in m.get("depende", []):
+        if dep not in d["modulos"]:
+            cmd_instalar_modulo(a, dep)
+            d = ler_projeto(pasta)
+    arqs = arquivos_mod(raiz, nome)
+    ja = [r for r in arqs if (pasta / r).exists()]
+    if ja:
+        sys.exit("Não instalei %s: estes arquivos já existem no projeto e seriam sobrescritos:\n- %s" % (nome, "\n- ".join(ja)))
+    for r, f in arqs.items():
+        (pasta / r).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(f, pasta / r)
+    registrar(pasta, d, nome, m, arqs)
+    gravar_projeto(pasta, d)
+    print("%s %s instalado: %d arquivo(s).%s" % (nome, m["versao"], len(arqs), "\n" + m["instalar"] if m.get("instalar") else ""))
+
+
+def mudados(pasta, raiz, nome):
+    """Arquivos do módulo que o projeto mudou em relação ao kit."""
+    norm = lambda p: p.read_bytes().replace(b"\r\n", b"\n") if p.is_file() else None
+    return [r for r, f in arquivos_mod(raiz, nome).items() if norm(pasta / r) != norm(f)]
+
+
+def cmd_devolver(a):
+    """Leva a melhoria do projeto ao kit: primeiro como proposta; --aplicar só depois de neutra, testada e com o sim do usuário."""
+    pasta = Path(a.pasta).resolve()
+    raiz, d = mods_ou_sair(pasta), ler_projeto(pasta)
+    reg = d["modulos"].get(a.nome) or sys.exit("%s não está neste projeto." % a.nome)
+    m = direcao.ler_json(raiz / a.nome / "modulo.json")
+    prop = raiz / a.nome / "proposta"
+    if a.aplicar:
+        if not prop.is_dir():
+            sys.exit("Sem proposta. Rode primeiro: devolver %s (sem --aplicar)." % a.nome)
+        if not a.nota:
+            sys.exit("--nota diz o que melhorou (vai para o CHANGELOG).")
+        guarda = Path(tempfile.mkdtemp(prefix="kitweb-volta-"))
+        shutil.copytree(raiz / a.nome / "arquivos", guarda, dirs_exist_ok=True)
+        shutil.copytree(prop, raiz / a.nome / "arquivos", dirs_exist_ok=True)
+        teste = m.get("teste")
+        if teste and subprocess.run(teste, shell=True, cwd=raiz).returncode != 0:
+            shutil.rmtree(raiz / a.nome / "arquivos")
+            shutil.copytree(guarda, raiz / a.nome / "arquivos")
+            sys.exit("O teste do módulo falhou: nada mudou no kit. Corrija a proposta em %s." % prop)
+        v = list(direcao.versao(m["versao"]))
+        i = {"maior": 0, "menor": 1}.get(a.tipo, 2)
+        m["versao"] = ".".join(map(str, v[:i] + [v[i] + 1] + [0] * (2 - i)))
+        (raiz / a.nome / "modulo.json").write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+        log = raiz / a.nome / "CHANGELOG.md"
+        log.write_text(direcao.ler(log).rstrip() + "\n\n## %s (%s, de %s)\n%s\n" % (m["versao"], time.strftime("%d/%m/%Y"), pasta.name, a.nota),
+                       encoding="utf-8", newline="\n")
+        shutil.rmtree(prop)
+        registrar(pasta, d, a.nome, m, arquivos_mod(raiz, a.nome))
+        gravar_projeto(pasta, d)
+        return print("%s %s no kit. Os outros projetos recebem com: atualizar %s" % (a.nome, m["versao"], a.nome))
+    if direcao.versao(m["versao"]) != direcao.versao(reg["versao"]):
+        sys.exit("O kit já tem %s %s e o projeto está na %s: atualize antes de devolver, para não desfazer a outra melhoria." % (a.nome, m["versao"], reg["versao"]))
+    lista = mudados(pasta, raiz, a.nome)
+    if not lista:
+        return print("%s está igual ao kit: nada a devolver." % a.nome)
+    shutil.rmtree(prop, ignore_errors=True)
+    for r in lista:
+        (prop / r).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(pasta / r, prop / r)
+        antes, depois = (direcao.ler(f).splitlines() for f in (raiz / a.nome / "arquivos" / r, pasta / r))
+        sys.stdout.writelines(l + "\n" for l in difflib.unified_diff(antes, depois, "kit/" + r, pasta.name + "/" + r, lineterm=""))
+    print("\nProposta em %s.\nAntes de --aplicar:\n- deixe neutro: sem marca, nome de cliente, texto ou regra de negócio de %s;\n"
+          "- o que for do projeto fica no projeto, fora do módulo;\n- mostre ao usuário e espere o sim;\n"
+          "- então: devolver %s --aplicar --nota \"o que melhorou\" [--tipo menor|maior] (maior = quebra quem usa)." % (prop, pasta.name, a.nome))
+
+
+def cmd_atualizar(a):
+    pasta = Path(a.pasta).resolve()
+    raiz, d = mods_ou_sair(pasta), ler_projeto(pasta)
+    reg = d["modulos"].get(a.nome) or sys.exit("%s não está neste projeto." % a.nome)
+    m = direcao.ler_json(raiz / a.nome / "modulo.json")
+    if direcao.versao(m["versao"]) <= direcao.versao(reg["versao"]):
+        return print("%s já está na versão do kit (%s)." % (a.nome, reg["versao"]))
+    if direcao.impressao(pasta, reg["arquivos"]) != reg["impressao"]:
+        sys.exit("%s foi mudado neste projeto. Devolva a melhoria primeiro (devolver %s) ou desfaça a mudança: atualizar agora apagaria o que foi feito aqui."
+                 % (a.nome, a.nome))
+    arqs = arquivos_mod(raiz, a.nome)
+    for r in set(reg["arquivos"]) - set(arqs):
+        (pasta / r).unlink(missing_ok=True)
+    for r, f in arqs.items():
+        (pasta / r).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(f, pasta / r)
+    print("%s: %s -> %s" % (a.nome, reg["versao"], m["versao"]))
+    registrar(pasta, d, a.nome, m, arqs)
+    gravar_projeto(pasta, d)
+    print(direcao.ler(raiz / a.nome / "CHANGELOG.md").split("## %s" % reg["versao"])[0].strip())
 
 
 # ── componentes ────────────────────────────────────────
@@ -320,6 +480,36 @@ def cmd_manter(a):
                 print(r, u)
 
 
+def teste_modulos():
+    """Instalar, perceber a melhoria, propor a volta e recusar atualizar por cima: num projeto de mentira, sem mexer no kit."""
+    import argparse as ap
+    import contextlib
+    raiz = mods_ou_sair(KIT)
+    nome = "acesso"
+    assert all({"versao", "resumo", "telas", "endpoints"} <= set(direcao.ler_json(p)) for p in raiz.glob("*/modulo.json"))
+    with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+        pasta = Path(tmp)
+        arg = ap.Namespace(pasta=tmp, nome=nome, aplicar=False, nota="", tipo="correcao")
+        cmd_instalar_modulo(arg)
+        reg = direcao.ler_json(pasta / "kitweb.json")["modulos"][nome]
+        assert reg["arquivos"] and direcao.do_kit(pasta) and not direcao.avisos_modulos(pasta)
+        f = pasta / reg["arquivos"][0]
+        f.write_text(direcao.ler(f) + "\n// melhoria\n", encoding="utf-8")
+        assert any("melhorado" in a for a in direcao.avisos_modulos(pasta))
+        try:
+            cmd_atualizar(arg)
+        except SystemExit:
+            pass
+        reg2 = direcao.ler_json(pasta / "kitweb.json")["modulos"][nome]
+        assert reg2 == reg, "versão igual: atualizar não mexe"
+        cmd_devolver(arg)
+        prop = raiz / nome / "proposta"
+        try:
+            assert (prop / reg["arquivos"][0]).read_text(encoding="utf-8").endswith("// melhoria\n")
+        finally:
+            shutil.rmtree(prop, ignore_errors=True)
+
+
 def cmd_teste(a):
     d, docs = catalogo(), direcao.dados("docs.json")
     ids = [i["id"] for i in d["itens"]]
@@ -333,6 +523,7 @@ def cmd_teste(a):
     assert acervo.total_inventario() >= 30 and acervo.buscar_inventario("fundo animado", d)
     assert all({"nome", "itens"} <= set(g) for p in (KIT / "inventario").glob("*.json") for g in json.loads(direcao.ler(p))["grupos"])
     direcao.teste()
+    teste_modulos()
     print("ok: %d componentes, %d no acervo, %d referências" % (len(docs), len(acervo.ler()["itens"]), len(ids)))
 
 
@@ -359,10 +550,19 @@ def main():
         s.add_argument("--" + c, required=True)
     for c, v in (("stack", ""), ("acesso", "conferir"), ("licenca", "conferir"), ("tags", ""), ("resumo", ""), ("cuidado", "")):
         s.add_argument("--" + c, default=v)
+    sub.add_parser("modulos").add_argument("--ver", metavar="NOME")
+    for c in ("instalar-modulo", "devolver", "atualizar"):
+        s = sub.add_parser(c)
+        s.add_argument("nome")
+        s.add_argument("pasta", nargs="?", default=".")
+    s = sub.choices["devolver"]
+    s.add_argument("--aplicar", action="store_true", help="leva a proposta ao kit (só com o sim do usuário)")
+    s.add_argument("--nota", default="", help="o que melhorou, para o CHANGELOG")
+    s.add_argument("--tipo", choices=["correcao", "menor", "maior"], default="correcao", help="maior = muda o que quem usa precisa fazer")
     sub.add_parser("manter")
     sub.add_parser("teste")
     a = p.parse_args()
-    globals()["cmd_" + a.cmd](a)
+    globals()["cmd_" + a.cmd.replace("-", "_")](a)
 
 
 if __name__ == "__main__":

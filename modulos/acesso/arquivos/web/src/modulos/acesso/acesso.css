@@ -1,0 +1,46 @@
+/* Módulo acesso (Kit Web). As cores e medidas vêm dos tokens do projeto; os valores depois da vírgula são só o padrão neutro. */
+.acesso {
+  min-height: 100dvh; display: grid; place-items: center; padding: 24px;
+  background: var(--fundo, #f4f4f2); color: var(--texto, #18181b); font-family: var(--fonte, system-ui, sans-serif);
+}
+.acesso-cartao {
+  width: min(100%, 380px); display: grid; gap: 20px; padding: 32px 28px;
+  background: var(--superficie, #fff); border: 1px solid var(--borda, #e4e4e0); border-radius: var(--raio, 12px);
+}
+.acesso-topo { display: grid; gap: 12px; justify-items: start; }
+.acesso-topo h1 { margin: 0; font-size: 1.375rem; font-weight: 650; letter-spacing: -0.01em; }
+.acesso-intro, .acesso-nota { margin: 0; color: var(--texto-suave, #63636b); font-size: 0.875rem; line-height: 1.45; }
+.acesso-form { display: grid; gap: 16px; }
+.acesso-campo { display: grid; gap: 6px; font-size: 0.875rem; font-weight: 550; }
+.acesso-campo small { font-weight: 400; color: var(--texto-suave, #63636b); }
+.acesso-entrada { position: relative; display: flex; }
+.acesso-entrada input {
+  flex: 1; min-height: 44px; padding: 0 12px; font: inherit; font-weight: 400; color: inherit;
+  background: var(--fundo-campo, #fff); border: 1px solid var(--borda-forte, #c9c9c3); border-radius: var(--raio-campo, 8px);
+}
+.acesso-entrada input:focus-visible { outline: 2px solid var(--acento, #2f5bea); outline-offset: 1px; border-color: transparent; }
+.acesso-olho {
+  position: absolute; right: 4px; top: 4px; bottom: 4px; min-width: 44px; padding: 0 10px;
+  font: inherit; font-size: 0.8125rem; color: var(--texto-suave, #63636b); background: none; border: 0; border-radius: 6px; cursor: pointer;
+}
+.acesso-olho:hover { color: var(--texto, #18181b); }
+.acesso-entrada:has(.acesso-olho) input { padding-right: 84px; }
+.acesso-botao {
+  min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: inherit; font-weight: 600; color: var(--sobre-acento, #fff); background: var(--acento, #2f5bea);
+  border: 0; border-radius: var(--raio-campo, 8px); cursor: pointer; transition: filter 0.15s;
+}
+.acesso-botao:hover:not(:disabled) { filter: brightness(1.08); }
+.acesso-botao:disabled { opacity: 0.7; cursor: progress; }
+.acesso-erro {
+  margin: 0; padding: 10px 12px; font-size: 0.875rem; color: var(--erro, #b42318);
+  background: var(--erro-fundo, #fef3f2); border-radius: var(--raio-campo, 8px);
+}
+.acesso-espera { min-height: 100dvh; display: grid; place-items: center; background: var(--fundo, #f4f4f2); }
+.acesso-giro {
+  width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent;
+  animation: acesso-giro 0.7s linear infinite;
+}
+.acesso-espera .acesso-giro { width: 24px; height: 24px; color: var(--acento, #2f5bea); }
+@keyframes acesso-giro { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .acesso-giro { animation-duration: 2s; } .acesso-botao { transition: none; } }
