@@ -374,7 +374,16 @@ def fim(e):
     return falta
 
 
+def gancho_proprio(cwd):
+    """A pasta (ou uma acima) já liga o direcao.py do kit nas configurações do Claude Code."""
+    p = Path(cwd or ".").resolve()
+    return any("direcao.py" in ler(d / ".claude" / n) for d in (p, *p.parents) for n in ("settings.json", "settings.local.json"))
+
+
 def tratar(ev):
+    # instalação antiga ou pasta que liga o kit por conta própria: o gancho do plugin fica quieto para não rodar em dobro
+    if "plugins" in AQUI.parts and gancho_proprio(ev.get("cwd")):
+        return None
     nome, sessao = ev.get("hook_event_name"), ev.get("session_id", "")
     e = estado(sessao)
     if nome in ("UserPromptSubmit", "SessionStart", "SubagentStart"):
@@ -417,6 +426,11 @@ def tratar(ev):
 def teste():
     with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory(dir=AQUI.parent, prefix="kitweb-teste-") as pr:
         pr, sid = Path(pr), "teste-%d" % os.getpid()
+        assert not gancho_proprio(pr)
+        (pr / ".claude").mkdir()
+        (pr / ".claude/settings.json").write_text('{"hooks": {"Stop": [{"hooks": [{"command": "py .claude/kitweb/direcao.py"}]}]}}')
+        assert gancho_proprio(pr / "src"), "configuração numa pasta acima também conta"
+        (pr / ".claude/settings.json").unlink()
         (pr / "package.json").write_text("{}")
         (pr / "src").mkdir()
         fora = Path(tmp) / "outro"
