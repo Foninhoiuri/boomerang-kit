@@ -73,7 +73,8 @@ def bloco(arquivo, corpo):
     arquivo.write_text(s, encoding="utf-8", newline="\n")
 
 
-def ligar_gancho(pasta, script):
+def ligar_gancho(pasta, script, ligar=True):
+    """Liga o gancho no projeto. ligar=False só tira o antigo: com o plugin instalado, o gancho vem dele."""
     alvo = pasta / ".claude/settings.json"
     d = json.loads(direcao.ler(alvo) or "{}")
     cmd = 'py -X utf8 "$CLAUDE_PROJECT_DIR/{0}" 2>/dev/null || python3 -X utf8 "$CLAUDE_PROJECT_DIR/{0}" 2>/dev/null || true'.format(script)
@@ -81,11 +82,15 @@ def ligar_gancho(pasta, script):
     for ev in ("SessionStart", "UserPromptSubmit", "SubagentStart", "PreToolUse", "PostToolUse", "Stop"):
         grupos = d.setdefault("hooks", {}).setdefault(ev, [])
         grupos[:] = [g for g in grupos if not any(re.search(r"/(gancho|direcao)\.py", h.get("command", "")) for h in g.get("hooks", []))]
-        if ev != "PostToolUse":
+        if ev != "PostToolUse" and ligar:
             g = {"hooks": [{"type": "command", "command": cmd, "timeout": 10, "shell": "bash"}]}
             grupos.append({"matcher": ferr, **g} if ev == "PreToolUse" else g)
         if not grupos:
             del d["hooks"][ev]
+    if not d.get("hooks"):
+        d.pop("hooks", None)
+        if not d and not alvo.is_file():
+            return
     alvo.parent.mkdir(parents=True, exist_ok=True)
     alvo.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
@@ -196,7 +201,7 @@ def cmd_instalar(a):
             shutil.copy2(p, dentro / p.name)
     if (origem / "kit").resolve() != (dentro / "kit").resolve():
         shutil.copytree(origem / "kit", dentro / "kit", dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.teste.ts"))
-    ligar_gancho(pasta, ".claude/kitweb/direcao.py")
+    ligar_gancho(pasta, ".claude/kitweb/direcao.py", ligar=not a.plugin)
     gravar_projeto(pasta, ler_projeto(pasta))  # marca o projeto como do kit e diz onde estão os módulos
     corpo = """## Kit Web: como se faz interface neste projeto
 
@@ -535,6 +540,7 @@ def main():
     s.add_argument("pasta")
     s.add_argument("--site", action="store_true", help="site de empresa: instala também a Taste")
     s.add_argument("--so-gancho", action="store_true", help="pasta que hospeda vários projetos")
+    s.add_argument("--plugin", action="store_true", help="o gancho vem do plugin Boomerang Kit: não liga outro no projeto")
     sub.add_parser("estado").add_argument("pasta", nargs="?", default=".")
     s = sub.add_parser("buscar")
     s.add_argument("termos", nargs="+")

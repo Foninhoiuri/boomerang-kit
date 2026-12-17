@@ -18,7 +18,7 @@ AQUI = Path(__file__).resolve().parent
 TELA = r"\.(?:tsx|jsx|vue|svelte|astro|html)"
 UI = r"\.(?:tsx|jsx|vue|svelte|astro|html|css|scss)"
 # liga só quando pedem o kit pelo nome ou dentro de projeto que tem o kit: palavra solta como "app" ou "design" não liga
-PEDIDO_KIT = re.compile(r"\b(kit ?web|web ?kit)\b")
+PEDIDO_KIT = re.compile(r"\b(kit ?web|web ?kit|boomerang ?kit)\b")
 BLOCOS = ("THESIS", "OWN-WORLD", "STORY", "FIRST VIEWPORT", "DESKTOP", "FORM")
 CAMPOS = {"date": "CampoData", "datetime-local": "CampoData + CampoHora", "month": "CampoData", "week": "CampoData", "time": "CampoHora",
           "number": "Contador, CampoMoeda ou Barra", "range": "Barra", "color": "SeletorCor"}
@@ -246,10 +246,11 @@ def contexto(pasta):
     """Só a etapa em que o projeto está, com a instrução e a skill dela; fora de projeto do kit, como começar."""
     k = '`python "%s"`' % (AQUI / "kitweb.py").as_posix()
     if not do_kit(pasta):
-        return ("# KIT WEB\nNenhum projeto com o kit aqui. Projeto novo ou existente: %s instalar PASTA (site: --site), depois %s estado PASTA "
-                "diz a etapa e o que falta. Módulos prontos: %s modulos." % (k, k, k))
+        plugin = " --plugin" if "plugins" in AQUI.parts else ""  # com o plugin, o gancho vem dele: não ligar outro no projeto
+        return ("# BOOMERANG KIT (Kit Web)\nNenhum projeto com o kit aqui. Projeto novo ou existente: %s instalar PASTA%s (site: --site), depois %s estado PASTA "
+                "diz a etapa e o que falta. Módulos prontos: %s modulos." % (k, plugin, k, k))
     n, falta = etapa_atual(pasta)
-    t = ["# KIT WEB, projeto %s: etapa %s" % (Path(pasta).name, n), ETAPAS[n]]
+    t = ["# BOOMERANG KIT, projeto %s: etapa %s" % (Path(pasta).name, n), ETAPAS[n]]
     if falta:
         t.append("Falta: " + "; ".join(falta) + ".")
     t += ["Avise o usuário: " + a for a in avisos_modulos(pasta)]
@@ -263,7 +264,7 @@ def raiz_web(caminho):
     p = Path(caminho).resolve()
     if Path(tempfile.gettempdir()).resolve() in p.parents:
         return None
-    achadas = [d for d in p.parents if (d / "package.json").is_file() or (d / ".git").exists() or (d / "PRODUCT.md").is_file()]
+    achadas = [d for d in p.parents if any((d / m).exists() for m in ("package.json", ".git", "PRODUCT.md", "kitweb.json"))]
     # front em web/ ou frontend/: a raiz é a do projeto, onde moram PRODUCT.md e marca/
     if len(achadas) > 1 and achadas[0].name in ("web", "frontend", "client", "site", "app"):
         return achadas[1]
@@ -297,7 +298,7 @@ def escrita(ev):
 
 
 def negar(motivo):
-    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Kit Web: " + motivo}}
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Boomerang Kit: " + motivo}}
 
 
 def explicou(transcricao):

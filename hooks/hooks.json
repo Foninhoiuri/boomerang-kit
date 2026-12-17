@@ -1,0 +1,24 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "shell": "bash", "timeout": 10,
+        "command": "py -X utf8 \"${CLAUDE_PLUGIN_ROOT}/direcao.py\" 2>/dev/null || python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/direcao.py\" 2>/dev/null || true" } ] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "shell": "bash", "timeout": 10,
+        "command": "py -X utf8 \"${CLAUDE_PLUGIN_ROOT}/direcao.py\" 2>/dev/null || python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/direcao.py\" 2>/dev/null || true" } ] }
+    ],
+    "SubagentStart": [
+      { "hooks": [ { "type": "command", "shell": "bash", "timeout": 10,
+        "command": "py -X utf8 \"${CLAUDE_PLUGIN_ROOT}/direcao.py\" 2>/dev/null || python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/direcao.py\" 2>/dev/null || true" } ] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Write|Edit|MultiEdit|Bash|PowerShell", "hooks": [ { "type": "command", "shell": "bash", "timeout": 10,
+        "command": "py -X utf8 \"${CLAUDE_PLUGIN_ROOT}/direcao.py\" 2>/dev/null || python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/direcao.py\" 2>/dev/null || true" } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "shell": "bash", "timeout": 10,
+        "command": "py -X utf8 \"${CLAUDE_PLUGIN_ROOT}/direcao.py\" 2>/dev/null || python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/direcao.py\" 2>/dev/null || true" } ] }
+    ]
+  }
+}

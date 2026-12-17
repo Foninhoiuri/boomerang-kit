@@ -1,86 +1,66 @@
-# Kit Web
+# Boomerang Kit
 
-Direção do começo ao fim de um projeto web, com componentes prontos e referências. Feito para IAs de código (Claude Code; outras
-leem o [AGENTS.md](AGENTS.md)). São três partes que também funcionam sozinhas.
+**Build software, installable apps and websites on a strong base from day one, without AI slop.**
+[Leia em português](README.pt-BR.md).
 
-| Parte | O que faz | Comando |
-| --- | --- | --- |
-| **Direção** | conduz e mede o projeto em sete etapas, da ideia ao `DESIGN.md` | `instalar`, `estado` |
-| **Componentes** | 15 peças React da casa, 1.399 instaláveis de 7 bibliotecas e o [inventário de 34](INVENTARIO.md), com busca em português | `buscar`, `componentes` |
-| **Referências** | bibliotecas, inspiração e skills, com licença e cuidado de venda | `referencias`, `adicionar` |
+AI coding tools are fast, but left alone they skip the thinking (who is this for? what is the brand? which layout?), glue
+together random components and ship screens that all look the same. Rules in a prompt don't fix it: they get forgotten or
+arrive at the wrong moment. Boomerang Kit gives the AI three things instead:
 
-## Precisa de
+| Part | What it does |
+| --- | --- |
+| **A method it cannot skip** | Seven steps, from product to `DESIGN.md`. Hooks measure the project's **files**, not the AI's report, block a new screen before product, brand, structure and contract exist, and block raw browser fields and "Loading..." text. Each turn, only the current step is injected. |
+| **Working modules** | Real, tested code copied into your project (not an npm package): server and screen. The first is `acesso`: first-run owner setup, sign in, sign out, temporary password, change password. Node 24 standard library + React, zero dependencies. |
+| **The boomerang** | Improve a module inside a project and the kit notices. `devolver` turns the change into a neutral proposal, runs the module's test, bumps the version and writes the changelog. The next project starts better, and so does everyone's. |
 
-- Python 3.9+ (no Windows com o lançador `py`; nos outros, `python3`)
-- Git no Windows (o Bash dos ganchos vem com ele)
-- Node 22.12+ com npm, para React e Vite
-- Chrome, Edge ou Chromium, para as capturas
-- Internet na primeira instalação
+Plus a **module showcase** (every module running with its real server, its screens, buttons and endpoints you can call),
+15 house components, a searchable index of 1,399 components from 7 open libraries and a catalog of references with licenses.
 
-O `instalar` confere cada item e termina com erro dizendo o que falta.
+## Install (Claude Code plugin)
 
-## Começar um projeto
-
-```bash
-git clone https://github.com/Foninhoiuri/Kit-Web.git
-python Kit-Web/kitweb.py instalar PASTA_DO_PROJETO          # app, painel, ferramenta
-python Kit-Web/kitweb.py instalar PASTA_DO_PROJETO --site   # site de empresa: inclui a skill Taste
+```
+/plugin marketplace add Foninhoiuri/boomerang-kit
+/plugin install boomerang-kit@boomerang-kit
 ```
 
-A pasta precisa existir. Depois:
+Then, in any folder, say **"use the Boomerang Kit"**. The AI runs `instalar` on the project, and from the next session on the
+hooks guide every step. Ask *"what step are we in?"* at any time.
 
-1. Abra uma **sessão nova** do Claude Code na pasta do projeto (os ganchos só carregam no início) e aceite os ganchos, se ele perguntar.
-2. Peça o que quer com as suas palavras. Não precisa citar marca, direção de arte nem método.
-3. A IA explica o que entendeu e pergunta sobre produto, símbolo e estrutura antes de escrever a tela.
-4. `python Kit-Web/kitweb.py estado PASTA_DO_PROJETO` mostra a etapa e o que falta.
-
-## O que o instalar faz
-
-1. Baixa as skills na versão fixada em `skills.json`: Impeccable, Ponytail, ux-heuristics e, com `--site`, Taste. Baixa também os
-   agentes e o motor do Impeccable, conferido por SHA-256.
-2. Copia método, componentes, acervo e catálogo para `.claude/kitweb`. O projeto não depende mais desta pasta.
-3. Liga os ganchos em `.claude/settings.json` e escreve a orientação em `CLAUDE.md` e `AGENTS.md`, sem tocar no resto deles.
-4. Dependências: pasta nova ganha base React + Vite + TypeScript, com os componentes em `src/kit`, e `npm install`. Projeto React
-   existente recebe a instalação do que falta, pelo gerenciador que já usa. Projeto sem React não é alterado.
-5. Acrescenta ao `.gitignore` o que não vai para o repositório.
-
-Rodar de novo atualiza. Depois de clonar o projeto em outro computador, rode `instalar` outra vez: as skills não são versionadas.
-
-## Passo a passo e pontos de medição
-
-O gancho mede **arquivos do projeto**, nunca o relato da IA. Método completo: [DIRECAO.md](DIRECAO.md).
-
-| Etapa | O que é medido | Quando cobra |
-| --- | --- | --- |
-| 1 Produto | `PRODUCT.md`: quem usa, quando, para quê | antes da tela |
-| 2 Marca | `marca/`: significado, SVG, paleta e o que o símbolo faz em cada estado | antes da tela |
-| 3 Estrutura | qual foi escolhida e por quem | antes da tela |
-| 4 Contrato | `.impeccable/surfaces/`: dado que o símbolo mostra e peças que existem | antes da tela |
-| 5 Construir | campo cru do navegador que a casa já tem é barrado | ao gravar |
-| 6 Conferir | capturas de celular e computador, símbolo em uso e veredito `APROVADO` | ao terminar |
-| 7 Registrar | `DESIGN.md` | aparece no `estado` |
-
-Ajuste em tela que já existe passa só por 5 e 6. Limites: a trava não julga a qualidade do texto, um script externo escapa dela e
-no fim ela cobra uma vez.
-
-## Componentes e referências
+Without the plugin (any AI agent):
 
 ```bash
-python kitweb.py buscar grafico de area
-python kitweb.py componentes --ver hora
-python kitweb.py componentes --copiar PASTA/src
-python kitweb.py referencias shaders
-python kitweb.py referencias --ver magicui   # a ficha e o que a biblioteca tem dentro
-python kitweb.py adicionar --id x --nome X --url https://x.dev --categoria componentes --licenca MIT
-cd componentes && npm install && npm run dev    # galeria e playground, porta 8660
+git clone https://github.com/Foninhoiuri/boomerang-kit.git
+python boomerang-kit/kitweb.py instalar YOUR_PROJECT            # app, dashboard, tool
+python boomerang-kit/kitweb.py instalar YOUR_PROJECT --site     # company website
 ```
 
-## Manutenção
+### Requirements
 
-`python kitweb.py teste` depois de mexer. `python kitweb.py manter` renova o acervo, confere links e avisa skill com versão nova
-(não troca sozinho). Skill nova: entrada em `skills.json` com commit exato e licença lida.
+Python 3.9+ (`py` on Windows, `python3` elsewhere) · Git (on Windows it brings the Bash the hooks use) · Node 24 for modules,
+22.12+ for the React base · Chrome, Edge or Chromium for captures.
 
-## Licenças
+## Commands
 
-Componentes portados de terceiros: [componentes/kit/LICENCAS.md](componentes/kit/LICENCAS.md). No catálogo, `conferir` quer dizer que
-ninguém verificou, e parte paga é só referência. A palavra final é a do site oficial.
+```bash
+python kitweb.py estado FOLDER                  # which step the project is in and what is missing
+python kitweb.py modulos [--ver NAME]           # modules, their screens and endpoints
+python kitweb.py instalar-modulo NAME FOLDER    # copy a module into the project
+python kitweb.py devolver NAME FOLDER           # turn a project's improvement into a proposal for the kit
+python kitweb.py atualizar NAME FOLDER          # bring a newer module version into the project
+python kitweb.py buscar date picker             # reuse before creating
+python kitweb.py teste                          # run every check
+cd modulos && npm install && npm run vitrine    # module showcase, port 8661
+```
+
+The commands, messages and the method ([DIRECAO.md](DIRECAO.md)) are in Brazilian Portuguese for now; the AI reads them and talks
+to you in your language. Translations are a welcome contribution.
+
+## Contributing
+
+Modules, fixes, translations and new references are welcome. Every module that comes back must be neutral and tested; see
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE). Components ported from other projects keep their own licenses: [componentes/kit/LICENCAS.md](componentes/kit/LICENCAS.md).
+In the catalog, `conferir` means nobody has checked the license yet; paid parts of libraries are reference only.

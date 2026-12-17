@@ -1,0 +1,12 @@
+{
+  "name": "boomerang-kit",
+  "owner": { "name": "Foninhoiuri" },
+  "description": "Boomerang Kit: build software and sites on a strong base, without AI slop.",
+  "plugins": [
+    {
+      "name": "boomerang-kit",
+      "source": "./",
+      "description": "Step-by-step method enforced by hooks, installable working modules and a module showcase."
+    }
+  ]
+}

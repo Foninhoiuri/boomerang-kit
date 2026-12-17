@@ -1,0 +1,12 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "boomerang-kit",
+  "displayName": "Boomerang Kit",
+  "version": "0.2.0",
+  "description": "A strong base for software and sites without AI slop: a step-by-step method the AI cannot skip, working modules (login, sessions...) you install into your project, and improvements that come back to the kit for everyone.",
+  "author": { "name": "Foninhoiuri", "url": "https://github.com/Foninhoiuri" },
+  "homepage": "https://github.com/Foninhoiuri/boomerang-kit",
+  "repository": "https://github.com/Foninhoiuri/boomerang-kit",
+  "license": "MIT",
+  "keywords": ["design", "frontend", "ui", "ux", "react", "vite", "modules", "anti-slop", "method", "hooks"]
+}

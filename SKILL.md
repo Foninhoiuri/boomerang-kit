@@ -3,7 +3,9 @@ name: kit-web
 description: "Direção do começo ao fim de um projeto web (produto, marca, estrutura, contrato, construção, conferência), componentes próprios e referências. Use ao criar ou melhorar site, app, painel ou tela, ao escolher componente e ao guardar biblioteca ou referência nova."
 ---
 
-# Kit Web
+# Boomerang Kit (Kit Web)
+
+Versão do plugin, em inglês: [skills/boomerang-kit/SKILL.md](skills/boomerang-kit/SKILL.md).
 
 Três partes. Cada uma funciona sozinha; juntas, levam um projeto do começo ao fim.
 
