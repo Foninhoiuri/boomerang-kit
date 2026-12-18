@@ -10,6 +10,7 @@ arrive at the wrong moment. Boomerang Kit gives the AI three things instead:
 | Part | What it does |
 | --- | --- |
 | **A method it cannot skip** | Seven steps, from product to `DESIGN.md`. Hooks measure the project's **files**, not the AI's report, block a new screen before product, brand, structure and contract exist, and block raw browser fields and "Loading..." text. Each turn, only the current step is injected. |
+| **Design principles, enforced** | How senior designers decide a screen ([PRINCIPIOS.md](PRINCIPIOS.md)): task, content and visual hierarchy, Gestalt, scanning, scales, component architecture, states, interaction, density, accessibility. Every screen contract states its hierarchy before any styling, and the reviewer runs the squint test. Applies to the visual part only. |
 | **Working modules** | Real, tested code copied into your project (not an npm package): server and screen. The first is `acesso`: first-run owner setup, sign in, sign out, temporary password, change password. Node 24 standard library + React, zero dependencies. |
 | **The boomerang** | Improve a module inside a project and the kit notices. `devolver` turns the change into a neutral proposal, runs the module's test, bumps the version and writes the changelog. The next project starts better, and so does everyone's. |
 

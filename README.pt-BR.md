@@ -68,10 +68,15 @@ O gancho mede **arquivos do projeto**, nunca o relato da IA. Método completo: [
 | 1 Produto | `PRODUCT.md`: quem usa, quando, para quê | antes da tela |
 | 2 Marca | `marca/`: significado, SVG, paleta e o que o símbolo faz em cada estado | antes da tela |
 | 3 Estrutura | qual foi escolhida e por quem | antes da tela |
-| 4 Contrato | `.impeccable/surfaces/`: dado que o símbolo mostra e peças que existem | antes da tela |
+| 4 Contrato | `.impeccable/surfaces/`: dado que o símbolo mostra, `HIERARQUIA:` (N1, N2, ação principal) e peças que existem | antes da tela |
 | 5 Construir | campo cru do navegador que a casa já tem é barrado | ao gravar |
-| 6 Conferir | capturas de celular e computador, símbolo em uso e veredito `APROVADO` | ao terminar |
+| 6 Conferir | capturas de celular e computador, símbolo em uso e veredito `APROVADO` com o teste do olho semicerrado | ao terminar |
 | 7 Registrar | `DESIGN.md` | aparece no `estado` |
+
+A parte visual segue [PRINCIPIOS.md](PRINCIPIOS.md): como um designer sênior decide uma tela (tarefa, hierarquia de conteúdo e
+visual, Gestalt, leitura, escalas, arquitetura de componentes, estados, interação, densidade, acessibilidade), com a fonte de cada
+um. Servidor e módulo sem tela não passam por eles. Pedir "melhore o visual" segue o roteiro de lá, e no fim o gancho cobra a
+hierarquia de cada tela mexida.
 
 Ajuste em tela que já existe passa só por 5 e 6. Limites: a trava não julga a qualidade do texto, um script externo escapa dela e
 no fim ela cobra uma vez.

@@ -196,18 +196,19 @@ def cmd_instalar(a):
             shutil.copytree(KIT / n, dentro / n, dirs_exist_ok=True)
     dentro.mkdir(parents=True, exist_ok=True)
     origem = KIT / "componentes" if (KIT / "componentes").is_dir() else KIT
-    for p in [KIT / n for n in ("kitweb.py", "direcao.py", "acervo.py", "acervo.json", "catalogo.json", "skills.json", "DIRECAO.md")] + [origem / "docs.json"]:
+    for p in [KIT / n for n in ("kitweb.py", "direcao.py", "acervo.py", "acervo.json", "catalogo.json", "skills.json", "DIRECAO.md", "PRINCIPIOS.md")] + [origem / "docs.json"]:
         if p.resolve() != (dentro / p.name).resolve():
             shutil.copy2(p, dentro / p.name)
     if (origem / "kit").resolve() != (dentro / "kit").resolve():
         shutil.copytree(origem / "kit", dentro / "kit", dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.teste.ts"))
     ligar_gancho(pasta, ".claude/kitweb/direcao.py", ligar=not a.plugin)
     gravar_projeto(pasta, ler_projeto(pasta))  # marca o projeto como do kit e diz onde estão os módulos
-    corpo = """## Kit Web: como se faz interface neste projeto
+    corpo = """## Boomerang Kit: como se faz interface neste projeto
 
 Antes de qualquer tela, leia `.claude/kitweb/DIRECAO.md` e siga as etapas na ordem; `python .claude/kitweb/kitweb.py estado` diz onde
-o projeto está. Identidade, direção de arte e o símbolo animado fazem parte do método: não espere ninguém pedir. Reutilize antes de
-criar (`kitweb.py buscar`). Conte o caminho: o que entendeu e o que vem, e uma linha ao fechar cada etapa. Código pelo Ponytail.
+o projeto está. Identidade, direção de arte e o símbolo animado fazem parte do método: não espere ninguém pedir. Todo trabalho visual
+(tela, componente, CSS, "melhore o visual") segue `.claude/kitweb/PRINCIPIOS.md`: hierarquia decidida no contrato antes do estilo, e
+cada mudança explicada pelo princípio. Reutilize antes de criar (`kitweb.py buscar`). Conte o caminho: o que entendeu e o que vem, e uma linha ao fechar cada etapa. Código pelo Ponytail.
 Skills em `.claude/skills`: impeccable (direção e revisão), ponytail (código), ux-heuristics%s.""" % (", design-taste-frontend (só site)" if a.site else "")
     bloco(pasta / "CLAUDE.md", corpo)
     bloco(pasta / "AGENTS.md", corpo)

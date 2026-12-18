@@ -18,7 +18,8 @@ Três partes. Cada uma funciona sozinha; juntas, levam um projeto do começo ao 
 **Projeto novo ou existente:** `python kitweb.py instalar PASTA`. Ele põe dentro do projeto as skills (versão fixada em `skills.json`),
 o método, os componentes e o gancho, e escreve a orientação no `CLAUDE.md` e no `AGENTS.md`. O projeto não depende mais desta pasta.
 
-**O método está em [DIRECAO.md](DIRECAO.md)** e só lá. O gancho (`direcao.py`) lembra dele a cada rodada, barra tela nova antes da hora,
+**O método está em [DIRECAO.md](DIRECAO.md)** e só lá. A parte visual (tela, componente, CSS) segue [PRINCIPIOS.md](PRINCIPIOS.md);
+pedido de "melhorar o visual" usa o roteiro de lá. O gancho (`direcao.py`) lembra dele a cada rodada, barra tela nova antes da hora,
 barra campo cru do navegador que a casa já tem e, no fim, cobra captura, veredito e o símbolo em uso. Ele mede arquivos, não relatos.
 
 ## Regras

@@ -1,4 +1,4 @@
-"""Direção do Kit Web: mede em que etapa o projeto está (pelos arquivos dele), conduz a IA e barra tela fora de hora.
+"""Direção do Boomerang Kit: mede em que etapa o projeto está (pelos arquivos dele), conduz a IA e barra tela fora de hora.
 
 Como gancho do Claude Code lê o evento pela entrada padrão. O método está em DIRECAO.md; aqui só se mede e se cobra.
   python direcao.py teste
@@ -18,7 +18,9 @@ AQUI = Path(__file__).resolve().parent
 TELA = r"\.(?:tsx|jsx|vue|svelte|astro|html)"
 UI = r"\.(?:tsx|jsx|vue|svelte|astro|html|css|scss)"
 # liga só quando pedem o kit pelo nome ou dentro de projeto que tem o kit: palavra solta como "app" ou "design" não liga
-PEDIDO_KIT = re.compile(r"\b(kit ?web|web ?kit|boomerang ?kit)\b")
+PEDIDO_KIT = re.compile(r"\b(kit ?web|web ?kit|boomerang ?kit|bumerangue)\b")
+# pedido sobre o visual de uma tela: liga os princípios e, no fim, cobra a hierarquia de cada tela mexida
+PEDIDO_VISUAL = re.compile(r"\b(visual|layout|hierarquia|aparencia|estetica|feio|feia|bonit[oa]|design|look|polir|ux|ui)\b")
 BLOCOS = ("THESIS", "OWN-WORLD", "STORY", "FIRST VIEWPORT", "DESKTOP", "FORM")
 CAMPOS = {"date": "CampoData", "datetime-local": "CampoData + CampoHora", "month": "CampoData", "week": "CampoData", "time": "CampoHora",
           "number": "Contador, CampoMoeda ou Barra", "range": "Barra", "color": "SeletorCor"}
@@ -28,6 +30,11 @@ PONYTAIL = """Ponytail (etapa 5): leia o código que a mudança toca antes de es
 2 já há no projeto? (a peça da casa vence o widget nativo) 3 biblioteca padrão ou plataforma 4 dependência já instalada 5 uma linha clara
 6 o mínimo que funciona. Nada de abstração, opção ou "para depois". Corrija a causa no código compartilhado. Nunca corte validação,
 erro que perde dado, segurança, acessibilidade nem o que foi pedido. Regras completas: skill ponytail."""
+PRINCIPIOS = """Visual pelos princípios (%s), nesta ordem: 1 a tarefa da tela; 2 `HIERARQUIA:` no contrato (N1, N2, N3, uma Ação, o que fica Fora)
+antes do estilo; 3 no máximo 3 níveis de tamanho e peso, rebaixe o secundário em vez de realçar o primário; 4 agrupe por proximidade, espaço
+separa mais que borda; 5 varredura em F/Z, menos opções à vista; 6 escalas (espaço 4/8, tipo), cinza primeiro e um acento só; 7 componentes
+com tokens semânticos e variantes; 8 os cinco estados; 9 alvo de 44px, resposta a todo clique; 10 densidade pelo uso, PC repensado;
+11 contraste, foco e movimento reduzido. Explique cada mudança ao usuário pelo nome do princípio. Conferir: olho semicerrado nas capturas."""
 
 
 def sem_acento(t):
@@ -72,6 +79,12 @@ def pecas_erradas(texto, pasta):
     return erradas if linhas else ["(nenhuma peça declarada)"]
 
 
+def hierarquia_falta(contrato):
+    """O que falta no bloco `HIERARQUIA:` do contrato (princípio 2): N1, N2 e a Ação principal, cada um com conteúdo."""
+    h = sem_acento(bloco(contrato, "HIERARQUIA"))
+    return [n for n, r in (("N1", r"\bn1\b"), ("N2", r"\bn2\b"), ("Ação", r"\bacao\b")) if not re.search(r + r"[ \t]*[:=-]?[ \t]*\w[^\n]{2,}", h)]
+
+
 def componente_marca(pasta):
     m = re.search(r"Componente:\s*\**\s*`?([^\s`*]+)", ler(pasta / "marca/IDENTIDADE.md"))
     return m.group(1) if m else ""
@@ -109,6 +122,8 @@ def medir(pasta, arquivo=None):
         f4 = ["bloco " + b for b in BLOCOS if len(bloco(c, b)) < 30]
         if len(bloco(c, "MARCA")) < 20:
             f4.append("`MARCA:` que dado o símbolo mostra nesta tela (ou por que não aparece)")
+        if hierarquia_falta(c):
+            f4.append("`HIERARQUIA:` decidida antes do estilo (PRINCIPIOS.md, princípio 2): N1, N2, N3, Ação e Fora; falta %s" % ", ".join(hierarquia_falta(c)))
         pecas = bloco(c, "PECAS") or bloco(c, "PEÇAS")
         f4 += ["peça inexistente: " + e for e in pecas_erradas(pecas, pasta)]
         # a casa tem 15 peças, o acervo centenas: só a casa não vale. Ou há peça do acervo/lib, ou o motivo de nada servir
@@ -152,11 +167,11 @@ ETAPAS = {
     "2 Marca": "marca/IDENTIDADE.md e marca/*.svg: o significado do símbolo (traga 3 opções e pergunte), a geometria em código, a paleta com nome e função, "
                "a tabela `## Símbolo na interface` e `Componente: caminho`.",
     "3 Estrutura": "Tire 5 a 7 estruturas da tarefa, não do tema; mostre 3 bem diferentes (tese, primeira dobra, risco) e pergunte qual. Grave `ESCOLHA:` no contrato.",
-    "4 Contrato": "Um .impeccable/surfaces/NOME.md por tela, citando o arquivo dela: THESIS, OWN-WORLD, STORY, FIRST VIEWPORT, DESKTOP, FORM, ESCOLHA, MARCA e PECAS "
-                  "(procuradas com `buscar`).",
+    "4 Contrato": "Um .impeccable/surfaces/NOME.md por tela, citando o arquivo dela: THESIS, OWN-WORLD, STORY, FIRST VIEWPORT, DESKTOP, FORM, ESCOLHA, MARCA, "
+                  "HIERARQUIA (N1, N2, N3, Ação, Fora: o que importa, decidido antes do estilo) e PECAS (procuradas com `buscar`).",
     "5 Construir": "Construa a tela do contrato, uma por vez. Leia impeccable/reference/craft-floor.md antes. Peça da casa no lugar de campo do navegador. "
                    "Depois: etapa 6, capturas mobile (até 600px) e desktop (1000px+) em .impeccable/review/ e o veredito de um revisor sem a conversa "
-                   "(impeccable-finish-reviewer, ux-heuristics). Por último, DESIGN.md (impeccable-documenter).",
+                   "(impeccable-finish-reviewer, ux-heuristics), com a linha `HIERARQUIA:` do olho semicerrado. Por último, DESIGN.md (impeccable-documenter).",
 }
 
 
@@ -242,13 +257,14 @@ def gravar(sessao, e):
 
 
 # ── o que vai para o contexto ──────────────────────────
-def contexto(pasta):
+def contexto(pasta, visual=False):
     """Só a etapa em que o projeto está, com a instrução e a skill dela; fora de projeto do kit, como começar."""
     k = '`python "%s"`' % (AQUI / "kitweb.py").as_posix()
+    principios = PRINCIPIOS % (AQUI / "PRINCIPIOS.md").as_posix()
     if not do_kit(pasta):
         plugin = " --plugin" if "plugins" in AQUI.parts else ""  # com o plugin, o gancho vem dele: não ligar outro no projeto
-        return ("# BOOMERANG KIT (Kit Web)\nNenhum projeto com o kit aqui. Projeto novo ou existente: %s instalar PASTA%s (site: --site), depois %s estado PASTA "
-                "diz a etapa e o que falta. Módulos prontos: %s modulos." % (k, plugin, k, k))
+        return ("# BOOMERANG KIT\nNenhum projeto com o kit aqui. Projeto novo ou existente: %s instalar PASTA%s (site: --site), depois %s estado PASTA "
+                "diz a etapa e o que falta. Módulos prontos: %s modulos." % (k, plugin, k, k)) + ("\n" + principios if visual else "")
     n, falta = etapa_atual(pasta)
     t = ["# BOOMERANG KIT, projeto %s: etapa %s" % (Path(pasta).name, n), ETAPAS[n]]
     if falta:
@@ -256,6 +272,8 @@ def contexto(pasta):
     t += ["Avise o usuário: " + a for a in avisos_modulos(pasta)]
     t.append("Conte o caminho ao usuário em uma linha ao fechar a etapa. Método completo: %s. Peças: %s componentes; consulta: %s buscar TERMOS."
              % ((AQUI / "DIRECAO.md").as_posix(), k, k))
+    if visual or n in ("4 Contrato", "5 Construir"):
+        t.append(principios)
     return "\n".join(t) + ("\n" + PONYTAIL if n == "5 Construir" else "")
 
 
@@ -363,10 +381,19 @@ def fim(e):
                 falta.append("%s: captura %s em .impeccable/review/, posterior à última edição, %s" % (
                     raiz.name, nome, "com 1000px ou mais de largura: layout de PC, não o do celular esticado" if nome == "desktop" else "com até 600px de largura"))
         novas = [Path(n) for n in p["novas"] if Path(n).is_file()]
-        ver = rev / "veredito.md"
-        if novas and not (ver.is_file() and ver.stat().st_mtime >= p["inicio"] and re.match(r"\W*APROVADO", ler(ver) or "")):
-            falta.append("%s: veredito do revisor sobre a tela nova em .impeccable/review/veredito.md, com APROVADO na primeira linha (reprovado: corrija e peça de novo)" % raiz.name)
         comp = componente_marca(raiz)
+        # pedido de visual: toda tela mexida (não só a nova) passa pela hierarquia e pelo veredito
+        visuais = [Path(n) for n in p.get("telas", []) if Path(n).is_file() and Path(n).name != Path(comp or "-").name] if e.get("visual") else []
+        for n in visuais:
+            if hierarquia_falta(contrato_de(raiz, n)):
+                falta.append("%s: pedido de visual sem hierarquia. Escreva `HIERARQUIA:` (N1, N2, N3, Ação, Fora) no contrato em .impeccable/surfaces/ que cite %s "
+                             "(sem contrato, crie um só com esse bloco) e aplique PRINCIPIOS.md a partir dele" % (n.name, n.name))
+        ver = rev / "veredito.md"
+        if (novas or visuais) and not (ver.is_file() and ver.stat().st_mtime >= p["inicio"] and re.match(r"\W*APROVADO", ler(ver) or "")):
+            falta.append("%s: veredito do revisor sobre a tela %s em .impeccable/review/veredito.md, com APROVADO na primeira linha (reprovado: corrija e peça de novo)"
+                         % (raiz.name, "nova" if novas else "mexida"))
+        elif (novas or visuais) and not re.search(r"(?mi)^\W*hierarquia\s*:", ler(ver)):
+            falta.append("%s: o veredito precisa da linha `HIERARQUIA:` com o teste do olho semicerrado: o que continuou visível e se bate com o N1 e a Ação do contrato" % raiz.name)
         for n in novas if comp else []:
             marca = bloco(contrato_de(raiz, n), "MARCA")
             if marca and not re.match(r"(?i)n[ãa]o aparece", marca) and n.name != Path(comp).name and not re.search(r"\b%s\b" % re.escape(Path(comp).stem), ler(n), re.I):
@@ -388,13 +415,17 @@ def tratar(ev):
     e = estado(sessao)
     if nome in ("UserPromptSubmit", "SessionStart", "SubagentStart"):
         raiz = raiz_web(Path(ev.get("cwd") or ".") / "x")
-        if nome == "UserPromptSubmit" and not e.get("web") and (PEDIDO_KIT.search(sem_acento(ev.get("prompt", ""))) or do_kit(raiz)):
+        pedido = sem_acento(ev.get("prompt", "")) if nome == "UserPromptSubmit" else ""
+        if pedido and not e.get("web") and (PEDIDO_KIT.search(pedido) or do_kit(raiz)):
             e["web"] = True
             gravar(sessao, e)
         if not e.get("web"):
             return None
+        if pedido and not e.get("visual") and PEDIDO_VISUAL.search(pedido):
+            e["visual"] = True
+            gravar(sessao, e)
         projeto = raiz if do_kit(raiz) else next((p for p in reversed(list(e.get("editou", {}))) if do_kit(p)), None)
-        return {"hookSpecificOutput": {"hookEventName": nome, "additionalContext": contexto(projeto)}}
+        return {"hookSpecificOutput": {"hookEventName": nome, "additionalContext": contexto(projeto, e.get("visual"))}}
     if nome == "PreToolUse":
         ent = ev.get("tool_input") or {}
         alvo = ent.get("file_path") or ""  # comando de terminal não conta: ler pasta com 2>/dev/null não é gravar
@@ -411,15 +442,17 @@ def tratar(ev):
         if do_kit(raiz) and not livre(w[0], raiz):
             p = e.setdefault("editou", {}).setdefault(str(raiz), {"inicio": time.time(), "novas": []})
             p["quando"] = time.time()
-            if w[1] and re.search(TELA + "$", w[0].name, re.I) and str(w[0]) not in p["novas"]:
-                p["novas"].append(str(w[0]))
+            if re.search(TELA + "$", w[0].name, re.I):
+                for lista in ("novas", "telas") if w[1] else ("telas",):
+                    if str(w[0]) not in p.setdefault(lista, []):
+                        p[lista].append(str(w[0]))
             e["web"] = True
             gravar(sessao, e)
         return r
     if nome == "Stop" and not ev.get("stop_hook_active"):
         falta = fim(e)
         if falta:
-            return {"decision": "block", "reason": "Kit Web, etapa 6 (conferir):\n- " + "\n- ".join(falta) + "\nFaça agora. Se algo não dá para fazer aqui, diga ao usuário exatamente o quê e por quê."}
+            return {"decision": "block", "reason": "Boomerang Kit, etapa 6 (conferir):\n- " + "\n- ".join(falta) + "\nFaça agora. Se algo não dá para fazer aqui, diga ao usuário exatamente o quê e por quê."}
     return None
 
 
@@ -470,8 +503,13 @@ def teste():
         sup = pr / ".impeccable/surfaces"
         sup.mkdir(parents=True)
         corpo = "# src/Hoje.tsx\n" + "\n".join("%s: %s" % (b, "texto de verdade que ocupa este bloco inteiro") for b in BLOCOS)
+        hier = "HIERARQUIA:\n- N1: a próxima rega\n- N2 — dias desde a última\n- N3: histórico\n- Ação: Reguei\n- Fora: notas (no detalhe)\n"
+        (sup / "hoje.md").write_text(corpo + "\nHIERARQUIA:\n- N1: tudo\nPECAS:\n- acervo:bklit/area-chart\n", encoding="utf-8")
+        assert "falta N2, Ação" in motivo(pre()), "hierarquia sem N2 e sem ação barra a tela nova"
+        corpo += "\n" + hier
         grava = lambda extra: (sup / "hoje.md").write_text(corpo + "\n" + extra, encoding="utf-8")
         grava("ESCOLHA: A próxima batida, Igor\nMARCA: onda preenche com dias feitos sobre a meta\nPECAS: kit:contador | kit:nao-existe\n")
+        assert not hierarquia_falta(ler(sup / "hoje.md")) and "HIERARQUIA" not in motivo(pre()), "travessão e acento valem"
         assert "kit:nao-existe" in motivo(pre())
         grava("ESCOLHA: A próxima batida, Igor\nMARCA: onda preenche com dias feitos sobre a meta\nPECAS:\n- kit:contador=dias entre regas\n")
         assert "SEM-ACERVO" in motivo(pre()), "só peça da casa não passa"
@@ -502,7 +540,25 @@ def teste():
         (rev / "veredito.md").write_text("REPROVADO")
         assert "APROVADO" in ev("Stop")["reason"], "reprovado não fecha a etapa"
         (rev / "veredito.md").write_text("APROVADO")
+        assert "olho semicerrado" in ev("Stop")["reason"], "veredito sem a linha HIERARQUIA não fecha"
+        (rev / "veredito.md").write_text("APROVADO\nHIERARQUIA: desfocado, ficam a próxima rega e o botão Reguei; bate com N1 e Ação\n")
         assert ev("Stop") is None, ev("Stop")
+        # pedido de visual numa tela que já existe: cobra a hierarquia dela; pedido que não é visual, não
+        antiga = pr / "src/Antiga.tsx"
+        antiga.write_text("x")
+        for s, prompt, cobra in (("v", "melhora o visual da tela Antiga", True), ("n", "corrige o cálculo da Antiga", False)):
+            evs = lambda n, **k: tratar({"hook_event_name": n, "session_id": sid + s, "cwd": str(pr), **k})
+            ctx = evs("UserPromptSubmit", prompt=prompt)["hookSpecificOutput"]["additionalContext"]
+            assert not cobra or "PRINCIPIOS.md" in ctx, ctx
+            evs("PreToolUse", tool_name="Edit", tool_input={"file_path": str(antiga), "new_string": "y"})
+            r = (evs("Stop") or {}).get("reason", "")
+            assert ("Antiga.tsx: pedido de visual sem hierarquia" in r) == cobra, r
+        (sup / "antiga.md").write_text("# src/Antiga.tsx\n" + hier, encoding="utf-8")
+        (rev / "veredito.md").write_text("APROVADO\nHIERARQUIA: ficam a próxima rega e o Reguei\n")
+        r =(tratar({"hook_event_name": "Stop", "session_id": sid + "v", "cwd": str(pr)}) or {}).get("reason", "")
+        assert "sem hierarquia" not in r and "mexida" not in r, "contrato só com HIERARQUIA vale para tela que já existe"
+        fora_ctx = pede("melhora o visual com o bumerangue", "d")["hookSpecificOutput"]["additionalContext"]
+        assert "instalar PASTA" in fora_ctx and "PRINCIPIOS.md" in fora_ctx, "fora de projeto do kit, os princípios vêm no contexto"
         conv = pr / "conversa.jsonl"
         fala = lambda quem, txt: json.dumps({"type": quem, "message": {"content": [{"type": "text", "text": txt}]}}) + "\n"
         conv.write_text(fala("user", "cria um app"))
@@ -513,7 +569,7 @@ def teste():
         (pr / "web").mkdir()
         (pr / "web/package.json").write_text("{}")
         assert raiz_web(pr / "web/src/A.tsx") == pr.resolve()
-        for s in ("", "a", "b", "c"):
+        for s in ("", "a", "b", "c", "d", "v", "n"):
             arquivo_estado(sid + s).unlink(missing_ok=True)
     print("ok: direção")
 

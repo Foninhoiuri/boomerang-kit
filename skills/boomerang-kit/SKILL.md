@@ -1,6 +1,6 @@
 ---
 name: boomerang-kit
-description: Build or improve software, an installable app or a website on a strong base, without AI slop. Use when the user says "use the Boomerang Kit" (or "Kit Web"), starts a new web project, asks for a screen, login, dashboard or site, wants a ready module, or asks what step the project is in.
+description: Build or improve software, an installable app or a website on a strong base, without AI slop. Use when the user says "use the Boomerang Kit", starts a new web project, asks for a screen, login, dashboard or site, asks to improve the look, layout or visual hierarchy of a screen, wants a ready module, or asks what step the project is in.
 argument-hint: "[start | status | modules | module NAME | give-back NAME]"
 ---
 
@@ -26,6 +26,8 @@ Portuguese for now; read them and talk to the user in the user's language.
 | start a project (new or existing folder) | `kitweb.py instalar FOLDER --plugin` (add `--site` for a company website) | ask the user to open a **new session** in that folder, so the hooks see it |
 | know where the project is | `kitweb.py estado FOLDER` | do only the current step; the hook also says it every turn |
 | a ready piece of the product (login, sessions...) | `kitweb.py modulos`, `kitweb.py modulos --ver NAME` | `kitweb.py instalar-modulo NAME FOLDER`, follow its "instalar" line |
+| to improve the visual of a screen (look, layout, hierarchy, "it looks off") | read `${CLAUDE_PLUGIN_ROOT}/PRINCIPIOS.md` | follow its "Melhore o visual" steps: the `HIERARQUIA:` block first, then principles 3–11 in order; explain each change by the principle's name. Works even before `instalar` |
+| to understand why a screen works (hierarchy, Gestalt, components) | read `${CLAUDE_PLUGIN_ROOT}/PRINCIPIOS.md` | explain in the user's language, with the source of each principle |
 | a component (date, money, chart...) | `kitweb.py buscar TERMS` | reuse before creating; extracting means the original code, never a rewrite |
 | bring an improvement back | `kitweb.py devolver NAME FOLDER` | see "Giving back" below |
 | a newer module version | `kitweb.py atualizar NAME FOLDER` | refused if the project changed the module: give it back first |
@@ -39,9 +41,15 @@ The full method is `${CLAUDE_PLUGIN_ROOT}/DIRECAO.md`. Steps: **1 Product** (`PR
 **4 Contract** (`.impeccable/surfaces/NAME.md`, one per screen) → **5 Build** → **6 Review** (do the main task through the
 screen, mobile and desktop captures, an independent reviewer's verdict) → **7 Record** (`DESIGN.md`).
 
-The hook blocks a new screen before steps 1–4 exist, blocks raw browser fields the kit already has (date, time, money, number,
+**The visual part follows `${CLAUDE_PLUGIN_ROOT}/PRINCIPIOS.md`** (task, content hierarchy, visual hierarchy, Gestalt, scanning,
+scales, component architecture, states, interaction, density, accessibility, review). It applies to screens, components and CSS
+only, never to servers, screenless modules or deploys. Step 4's contract carries a `HIERARQUIA:` block (`N1`, `N2`, `N3`, `Ação`,
+`Fora`) and the step 6 verdict a `HIERARQUIA:` line with the squint test result.
+
+The hook blocks a new screen before steps 1–4 exist (contract with `HIERARQUIA:` included), blocks raw browser fields the kit already has (date, time, money, number,
 color, `<select>`), blocks "Loading..." text (use a spinner or skeleton) and, at the end, asks for captures and a verdict.
-Fixing an existing screen goes through steps 5 and 6 only. Tell the user the path: what you understood, what comes next, one
+Fixing an existing screen goes through steps 5 and 6 only; when the request is about its visual, the hook also asks, at the
+end, for the `HIERARQUIA:` block of each screen touched and a verdict. Tell the user the path: what you understood, what comes next, one
 line when each step closes.
 
 ## Giving back (the boomerang)
